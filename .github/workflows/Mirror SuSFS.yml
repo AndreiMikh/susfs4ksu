@@ -1,4 +1,4 @@
-name: Mirror Gitlab SuSFS For KSU
+name: Mirror Gitlab SuSFS For KernelSU
 on:
   workflow_dispatch:
   schedule:

@@ -1,10 +1,8 @@
 # AnyKernel3 + KernelPatch Composite Action
-#
 # Purpose :
 #   Takes a Finished Kernel Build, Packages its Image Inside AnyKernel3
 #   (a Flashable Zip Template) and Optionally Patches the Image With
 #   KernelPatch so the Kernel Supports KPM / KPN Modules
-#
 # What this Action does (in Order) :
 #   1. Clones AnyKernel3 and Writes Kernel Identification String into it
 #   2. Validates Compiled Kernel Image and Copies it into AnyKernel3
@@ -13,19 +11,16 @@
 #        KPN  -> KernelPatch-Next (Official Release, Already Cloned Folder as Fallback)
 #        KPM  -> SukiSU-Nova Patch-Linux
 #        None -> Skip Patching
-#
 # Flow Overview :
 #   Built Image -> AnyKernel3/Image -> (Patch Tool) -> oImage -> AnyKernel3/Image
-#   The Patched Image Always Replaces the Original, so the Zip Step After
-#   this Action Only Needs to Pack the AnyKernel3 Folder
-#
+#   Patched Image Always Replaces the Original, so the Zip Step After
+#   Action Only Needs to Pack the AnyKernel3 Folder
 # Required Environment Variables (Set by the Calling Workflow) :
 #   WORKSPACEDIR  - Folder Holding AnyKernel3 and Patch Repository Checkouts
 #   WORKDIR       - Scratch Folder For Temporary Patch Tools
 #   OUTDIR        - Kernel Build Output Folder
 #   KERNELVERSION - Kernel Major Minor
 #   SUBLEVEL      - Kernel Sublevel
-#
 # Note : the KPN Tools Repository is Not Cloned here, the Calling Workflow
 # Must Already have it Checked Out (See KPNDIR Input)
 name: 🧩 AnyKernel3 and KernelPatch Configuration
@@ -114,8 +109,8 @@ runs:
   steps:
     # Step 1: AnyKernel3 Packaging
     # Clone AnyKernel3, Set Kernel String, Validate and Copy the Built Image
-    # Composite Actions Cannot Read Workflow Variables Directly in Scripts,
-    # so Everything Needed is Passed Through the env Block Below
+    # Composite Actions Cannot Read Workflow Variables Directly in Scripts
+    # Everything Needed is Passed Through the Environment Block Below
     - name: 📦 AnyKernel3 Packaging Engine
       shell: bash
       env:
@@ -130,12 +125,8 @@ runs:
         SUSFSCOMMIT: ${{ inputs.SUSFSCOMMIT }}
         SUSFSVERSION: ${{ inputs.SUSFSVERSION }}
       run: |
-        # Strict Mode :
-        #   -e  Stop on the First Failing Command
-        #   -u  Treat Unset Variables as Errors (Catches Typos)
-        #   -o pipefail  A Failure Anywhere in a Pipe Fails the Whole Pipe
+        # Enable Strict Bash Error Handling
         set -euo pipefail
-
         # 1. Clone AnyKernel3
         # Remove Any Previous Clone so Re-Runs Do Not Fail
         ANYKERNEL="${WORKSPACEDIR}/AnyKernel3"
@@ -166,7 +157,7 @@ runs:
         KERNELNAMEESC="$(printf '%s' "$KERNELNAME" | sed -e 's/[\\&#]/\\&/g')"
 
         # Only Touch Anykernel Script if Kernel String Line Already Exists
-        # Otherwise sed Would Silently Change Nothing
+        # Otherwise Sed would Silently Change Nothing
         if grep -q '^kernel.string=' "$ANYKERNEL/anykernel.sh"; then
           sed -i "s#^kernel.string=.*#kernel.string=${KERNELNAMEESC}#" "$ANYKERNEL/anykernel.sh"
           echo "└─ [Info] 🏷️ Kernel Name : ${KERNELNAME}"
@@ -175,7 +166,7 @@ runs:
         fi
 
         # 4. Validate Compiled Kernel Image
-        # -s Means the File Exists AND is Not Empty
+        # 'S' Means the File Exists AND is Not Empty
         IMAGEPATH="${OUTDIR}/arch/arm64/boot/Image"
         echo "└─ [Info] 🔎 Checking Kernel Image..."
         if [[ ! -s "${IMAGEPATH}" ]]; then
@@ -207,9 +198,7 @@ runs:
         KPMREPO: ${{ inputs.KPMREPO }}
         KPMREF: ${{ inputs.KPMREF }}
       run: |
-        # -E Makes Error Handling Also Apply Inside Functions
         set -Eeuo pipefail
-
         # Clone Destination (Patch Step Reads Patch-Linux From the kpm Sub-Folder)
         KPMCLONE="${WORKSPACEDIR}/SukiSU_patch"
         rm -rf "$KPMCLONE"
@@ -219,17 +208,19 @@ runs:
         echo "└─ [Info] 🌿 Reference  : ${KPMREF}"
 
         # Retry Up To 3 Times For Transient Network Failures
-        # A Failed Clone Can Leave a Half-Written Folder, so it is Deleted
+        # Failed Clone Can Leave a Half-Written Folder, so it is Deleted
         # Before the Next Attempt
         for ATTEMPT in 1 2 3; do
           if git clone --depth=1 --branch "$KPMREF" --single-branch "$KPMREPO" "$KPMCLONE"; then
             break
           fi
+
           echo "└─ [Warn] ⚠️ Clone Attempt ${ATTEMPT} Failed"
           rm -rf "$KPMCLONE"
           # After the Third Failure Give Up and Fail the Step
           [[ "$ATTEMPT" -lt 3 ]] || { echo "└─ [Error] ⚠️ SukiSU-Nova Patch Clone Failed"; exit 1; }
           sleep 3
+
         done
 
         # Fail Early if the Expected Tool is Not in the Repository
@@ -238,6 +229,7 @@ runs:
           echo "└─ [Error] ⚠️ kpm/patch_linux Not Found in Cloned Repository"
           exit 1
         }
+
         echo "└─ [Result] 🎉 SukiSU-Nova Patch Repository Ready : ${KPMCLONE}"
 
     # Step 3: KernelPatch (KPN or KPM)
@@ -257,19 +249,18 @@ runs:
         GHTOKEN: ${{ inputs.GITHUB_TOKEN }}
       run: |
         set -Eeuo pipefail
-
         # Paths
         ANYKERNEL="${WORKSPACEDIR}/AnyKernel3"
         IMAGE="${ANYKERNEL}/Image"
 
         # KPN Temporary Tools (Downloaded or Copied into WORKDIR)
-        # Kept Outside AnyKernel3 so They Never End Up Inside the Flashable Zip
+        # Kept Outside AnyKernel3 so They Never End up Inside the Flashable ZIP
         KPTTOOLS="${WORKDIR}/kptools-linux"
         KPIMG="${WORKDIR}/kpimg-linux"
         KPOUTPUT="${WORKDIR}/oImage"
 
         # Source Folders: KPM Clone From Step 2, KPN Folder Cloned by the Workflow
-        # ${VAR:-default} Uses the Input When Given, Otherwise the Default Path
+        # VAR:-Default Uses the Input When Given, Otherwise the Default Path
         KPMSRC="${KPMDIR:-${WORKSPACEDIR}/SukiSU_patch/kpm}"
         KPNSRC="${KPNDIR:-${WORKSPACEDIR}/AndreiMikh-Kernel-Lab/patches/KPN}"
 
@@ -285,7 +276,8 @@ runs:
             "${ANYKERNEL}/patch_linux" || true
           return "$STATUS"
         }
-        # Runs cleanup When the Script Ends, Whether it Succeeded or Failed
+
+        # Runs Cleanup When the Script Ends, Whether it Succeeded or Failed
         trap cleanup EXIT
 
         echo "------------------------------"
@@ -301,7 +293,7 @@ runs:
           *) echo "└─ [Error] ⚠️ Invalid KERNELPATCH '${KERNELPATCH}' (Use KPN, KPM or None)"; exit 1 ;;
         esac
 
-        # Make Sure Everything the Patch Needs Exists Before Running It
+        # Make Sure Everything the Patch Needs Exists Before Running it
         [[ -n "$WORKSPACEDIR" && -n "$WORKDIR" ]] || {
           echo "└─ [Error] ⚠️ WORKSPACEDIR or WORKDIR is Empty"; exit 1; }
         [[ -d "$ANYKERNEL" ]] || {
@@ -315,7 +307,7 @@ runs:
         ls -lh Image
 
         # Save a Checksum to Detect Whether Patch Changed the Image
-        # Compared Again at the End to Prove the Patch Really Did Something
+        # Compared Again at the End to Prove the Patch Really did Something
         echo "└─ [Info] 🔐 Creating Original Image Checksum..."
         sha256sum Image > Image.sha256
 
@@ -325,7 +317,7 @@ runs:
           echo "└─ [Info] 🧩 Using SukiSU-Nova KPM (patch_linux)"
           echo "└─ [Info] 📂 Source : ${KPMSRC}"
           [[ -f "${KPMSRC}/patch_linux" ]] || {
-            echo "└─ [Error] ⚠️ patch_linux Not Found in : ${KPMSRC}"; exit 1; }
+            echo "└─ [Error] ⚠️ Patch-Linux Not Found in : ${KPMSRC}"; exit 1; }
 
           # Copy the Tool Next to Image, Make it Executable, then Run it
           cp -f "${KPMSRC}/patch_linux" ./patch_linux
@@ -342,20 +334,18 @@ runs:
           KPREPO="KernelSU-Next/KPatch-Next"
 
           # Shared Curl Options (Retry on Transient Errors)
-          #   -f  Fail on HTTP Errors   -sS  Quiet but Show Errors
-          #   -L  Follow Redirects (Release Downloads Redirect)
           CURLOPTS=(-fsSL -H "User-Agent: Mozilla/5.0" --retry 5 --retry-all-errors --retry-delay 3)
 
           # Extra Header For API Calls Only, Token Raises the Rate Limit
-          # Kept Separate so the Token is Never Sent With File Downloads
+          # Kept Separate so the Token is Never Sent with File Downloads
           APIOPTS=("${CURLOPTS[@]}")
           if [[ -n "$GHTOKEN" ]]; then
             APIOPTS+=(-H "Authorization: Bearer ${GHTOKEN}")
           fi
 
           # Query a GitHub Releases Endpoint and Print First Tag Only
-          # "head -n1" Matters: the Releases List Returns Many Tags
-          # "|| true" Keeps a Network Failure From Stopping the Script,
+          # 'Head -n1' Matters: the Releases List Returns Many Tags
+          # 'True' Keeps a Network Failure From Stopping the Script
           # an Empty Result Simply Triggers the Next Fallback
           gettag() {
             curl "${APIOPTS[@]}" "$1" \
@@ -389,7 +379,7 @@ runs:
           echo "└─ [Info] 📂 Fallback   : ${KPNSRC}"
 
           # Download Helper : Official Release First, Existing KPN Folder Second
-          # Usage: download <file-name>, Result Lands in WORKDIR and is Executable
+          # Usage: Download <File-Name>, Result Lands in WORKDIR and is Executable
           download() {
             local NAME="$1"
             local DEST="${WORKDIR}/${NAME}"
@@ -407,13 +397,11 @@ runs:
             echo "└─ [Info] 📥 ${NAME} Ready"
           }
 
-          # Both Files are Required: kptools Does the Patching,
-          # kpimg is the KernelPatch Payload Injected Into the Image
+          # Both Files are Required: kptools Does the Patching
+          # KPImg is the KernelPatch Payload Injected Into the Image
           download "kptools-linux"
           download "kpimg-linux"
 
-          # -p Patches, -i is the Input Image, -k is the KernelPatch Payload,
-          # -o is the Output Image
           echo "└─ [Info] ⚙️ Applying KernelPatch-Next..."
           "$KPTTOOLS" -p -i "$IMAGE" -k "$KPIMG" -o "$KPOUTPUT"
 
@@ -423,18 +411,18 @@ runs:
         fi
 
         # Common Finish : Replace Image with Patched oImage and Verify
-        # Both Variants Arrive Here With the Patched File Saved as oImage
+        # Both Variants Arrive here with the Patched File Saved as oImage
         [[ -s "${ANYKERNEL}/oImage" ]] || {
           echo "└─ [Error] ⚠️ Patch Produced No oImage"; exit 1; }
 
         mv -f "${ANYKERNEL}/oImage" "$IMAGE"
 
-        # sha256sum -c Succeeds Only When the Checksum Still Matches, Meaning
-        # the Image is Identical to the Original and Nothing Was Patched
+        # SHA256SUM Succeeds Only When the Checksum Still Matches, Meaning
+        # Image is Identical to the Original and Nothing Was Patched
         echo "└─ [Info] 🔍 Verifying Patched Image..."
         if sha256sum -c Image.sha256 >/dev/null 2>&1; then
           echo "└─ [Warn] ⚠️ Image Checksum Unchanged, Patch may Not have been Applied"
-          # Lowercase the Input so True, TRUE and true All Work
+          # Lowercase the Input so True, TRUE and True All Work
           if [[ "${FAILONUNCHANGED,,}" == "true" ]]; then
             echo "└─ [Error] ⚠️ Failing Because FAILONUNCHANGED is true"
             exit 1

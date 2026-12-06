@@ -36,7 +36,7 @@ inputs:
     default: KPN
   # Fail the Build if Patching Did Not Change Image
   # Prevents Shipping an Unpatched Image by Accident
-  # Accepts true or false in Any Letter Case
+  # Accepts True or False in Any Letter Case
   FAILONUNCHANGED:
     description: Fail if Patched Image is Identical to Original (true or false)
     required: false
@@ -57,7 +57,6 @@ inputs:
     default: ""
   # KPN Tools Folder (Already Cloned by the Calling Workflow, Not Cloned Here)
   # Must Contain kptools-linux and kpimg-linux (Lowercase, Linux is Case-Sensitive)
-  # Empty = WORKSPACEDIR/AndreiMikh-Kernel-Lab/patches/KPN
   KPNDIR:
     description: Existing Folder Containing kptools-linux and kpimg-linux
     required: false
@@ -111,12 +110,11 @@ runs:
       run: |
         # Fail on Any Error, Unset Variable or Failed Pipe
         set -euo pipefail
-
         # 1. Clone AnyKernel3
         # Remove Any Previous Clone so Re-Runs Do Not Fail
         ANYKERNEL="${WORKSPACEDIR}/AnyKernel3"
         rm -rf "$ANYKERNEL"
-        echo "└─ [Info] 📂 Cloning AnyKernel3 (Branch master01-1)..."
+        echo "└─ [Info] 📂 Cloning AnyKernel3 (Branch Master01-1)..."
         git clone --depth=1 --branch master01-1 --single-branch \
           https://github.com/AndreiMikh/AnyKernel3.git "$ANYKERNEL"
 
@@ -174,7 +172,6 @@ runs:
         KPMREF: ${{ inputs.KPMREF }}
       run: |
         set -Eeuo pipefail
-
         # Clone Destination (Patch Step Reads Patch-Linux From the kpm Sub-Folder)
         KPMCLONE="${WORKSPACEDIR}/SukiSU_patch"
         rm -rf "$KPMCLONE"
@@ -188,10 +185,12 @@ runs:
           if git clone --depth=1 --branch "$KPMREF" --single-branch "$KPMREPO" "$KPMCLONE"; then
             break
           fi
+
           echo "└─ [Warn] ⚠️ Clone Attempt ${ATTEMPT} Failed"
           rm -rf "$KPMCLONE"
           [[ "$ATTEMPT" -lt 3 ]] || { echo "└─ [Error] ⚠️ SukiSU-Nova Patch Clone Failed"; exit 1; }
           sleep 3
+
         done
 
         # Fail Early if the Expected Tool is Not in the Repository
@@ -199,6 +198,7 @@ runs:
           echo "└─ [Error] ⚠️ kpm/patch_linux Not Found in Cloned Repository"
           exit 1
         }
+
         echo "└─ [Result] 🎉 SukiSU-Nova Patch Repository Ready : ${KPMCLONE}"
 
     # Step 3: KernelPatch (KPN or KPM)
@@ -218,7 +218,6 @@ runs:
         GHTOKEN: ${{ inputs.GITHUB_TOKEN }}
       run: |
         set -Eeuo pipefail
-
         # Paths
         ANYKERNEL="${WORKSPACEDIR}/AnyKernel3"
         IMAGE="${ANYKERNEL}/Image"
@@ -243,6 +242,7 @@ runs:
             "${ANYKERNEL}/patch_linux" || true
           return "$STATUS"
         }
+
         trap cleanup EXIT
 
         echo "------------------------------"
@@ -304,7 +304,7 @@ runs:
           fi
 
           # Query a GitHub Releases Endpoint and Print First Tag Only
-          # "head -n1" Matters: the Releases List Returns Many Tags
+          # "Head -N1" Matters: the Releases List Returns Many Tags
           gettag() {
             curl "${APIOPTS[@]}" "$1" \
               | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' \
@@ -317,10 +317,12 @@ runs:
             echo "└─ [Info] 🌐 Resolving Latest KernelPatch-Next Release..."
             TAG="$(gettag "https://api.github.com/repos/${KPREPO}/releases/latest")"
           fi
+
           if [[ -z "$TAG" ]]; then
             echo "└─ [Warn] ⚠️ Latest Release Lookup Failed, Trying Releases List..."
             TAG="$(gettag "https://api.github.com/repos/${KPREPO}/releases")"
           fi
+
           if [[ -z "$TAG" ]]; then
             echo "└─ [Warn] ⚠️ Unable to Determine Release, Using Built-in Fallback : 0.13.5-2"
             TAG="0.13.5-2"
@@ -342,6 +344,7 @@ runs:
                 echo "└─ [Error] ⚠️ ${NAME} Not Found in : ${KPNSRC}"; exit 1; }
               cp -f "${KPNSRC}/${NAME}" "$DEST"
             fi
+
             [[ -s "$DEST" ]] || { echo "└─ [Error] ⚠️ ${NAME} Unavailable"; exit 1; }
             chmod +x "$DEST"
             echo "└─ [Info] 📥 ${NAME} Ready"
@@ -372,6 +375,7 @@ runs:
             echo "└─ [Error] ⚠️ Failing Because FAILONUNCHANGED is true"
             exit 1
           fi
+
         else
           echo "└─ [Result] 🎉 Kernel Image Successfully Modified"
         fi

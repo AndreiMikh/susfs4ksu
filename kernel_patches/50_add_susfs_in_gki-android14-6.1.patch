@@ -2405,7 +2405,7 @@ index ccef6d6b4..4ea7b174c 100644
  				gup_flags, &page, &vma, NULL);
  		if (ret <= 0) {
 diff --git a/scripts/kallsyms.c b/scripts/kallsyms.c
-index ff8cce175..596077d5a 100644
+index ff8cce175..4ec853d5c 100644
 --- a/scripts/kallsyms.c
 +++ b/scripts/kallsyms.c
 @@ -87,11 +87,12 @@ static int token_profit[0x10000];
@@ -2422,7 +2422,7 @@ index ff8cce175..596077d5a 100644
  	exit(1);
  }
  
-@@ -102,6 +103,533 @@ static char *sym_name(const struct sym_entry *s)
+@@ -102,6 +103,535 @@ static char *sym_name(const struct sym_entry *s)
  
  static bool is_ignored_symbol(const char *name, char type)
  {
@@ -2553,11 +2553,8 @@ index ff8cce175..596077d5a 100644
 +		"forced_pending",
 +		"forced_values",
 +		"fsnotify_ops",
-+		"g",
-+		"g_watch",
 +		"get_avtab_node",
 +		"get_pkg_from_apk_dir_path",
-+		"get_user_arg_ptr",
 +		"getenforce",
 +		"handle_sepolicy",
 +		"initialize_fake_status",
@@ -2629,11 +2626,13 @@ index ff8cce175..596077d5a 100644
 +		"ksu_file_wrapper_init",
 +		"ksu_file_wrapper_inode_fops",
 +		"ksu_first_match_cb",
++		"ksu_fsnotify_group",
 +		"ksu_genfscon",
 +		"ksu_get_allow_list",
 +		"ksu_get_app_profile",
 +		"ksu_get_feature",
 +		"ksu_get_root_profile",
++		"ksu_get_user_arg_ptr",
 +		"ksu_handle_execveat",
 +		"ksu_handle_execveat_init",
 +		"ksu_handle_execveat_ksud",
@@ -2767,6 +2766,7 @@ index ff8cce175..596077d5a 100644
 +		"ksu_typeattribute",
 +		"ksu_uid_should_umount",
 +		"ksu_unregister_feature_handler",
++		"ksu_watch_dir_data_system",
 +		"ksu_wrapper_compat_ioctl",
 +		"ksu_wrapper_copy_file_range",
 +		"ksu_wrapper_d_dname",
@@ -2872,6 +2872,7 @@ index ff8cce175..596077d5a 100644
 +		"susfs_fake_bootconfig_value",
 +		"susfs_fake_cmdline_or_bootconfig_seqlock",
 +		"susfs_fake_qstr_name",
++		"susfs_fsnotify_group",
 +		"susfs_get_current_sid",
 +		"susfs_get_enabled_features",
 +		"susfs_get_non_sus_mnt_id_from_mnt",
@@ -2943,6 +2944,7 @@ index ff8cce175..596077d5a 100644
 +		"susfs_sus_path_app_strings_worker",
 +		"susfs_switch_to_ksu_domain",
 +		"susfs_uname_seqlock",
++		"susfs_watch_dir_data_media_0",
 +		"susfs_zygote_next_sid",
 +		"susfs_zygote_sid",
 +		"throne_tracker_mutex",
@@ -2956,7 +2958,7 @@ index ff8cce175..596077d5a 100644
  	/* Symbol names that exactly match to the following are ignored.*/
  	static const char * const ignored_symbols[] = {
  		/*
-@@ -158,6 +686,11 @@ static bool is_ignored_symbol(const char *name, char type)
+@@ -158,6 +688,11 @@ static bool is_ignored_symbol(const char *name, char type)
  
  	const char * const *p;
  
@@ -2968,7 +2970,7 @@ index ff8cce175..596077d5a 100644
  	for (p = ignored_symbols; *p; p++)
  		if (!strcmp(name, *p))
  			return true;
-@@ -892,6 +1425,7 @@ int main(int argc, char **argv)
+@@ -892,6 +1427,7 @@ int main(int argc, char **argv)
  			{"absolute-percpu", no_argument, &absolute_percpu, 1},
  			{"base-relative",   no_argument, &base_relative,   1},
  			{"lto-clang",       no_argument, &lto_clang,       1},

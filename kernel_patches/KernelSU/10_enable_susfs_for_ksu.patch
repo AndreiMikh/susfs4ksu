@@ -1,5 +1,5 @@
 diff --git a/kernel/Kbuild b/kernel/Kbuild
-index 19fa2989..4ee557a2 100644
+index 67075a04..d67766ac 100644
 --- a/kernel/Kbuild
 +++ b/kernel/Kbuild
 @@ -5,21 +5,7 @@ kernelsu-objs += feature/module_blacklist.o
@@ -24,7 +24,7 @@ index 19fa2989..4ee557a2 100644
  
  kernelsu-objs += infra/file_wrapper.o
  kernelsu-objs += infra/event_queue.o
-@@ -68,9 +54,6 @@ endif
+@@ -69,9 +55,6 @@ endif
  ifeq ($(CONFIG_KSU_DEBUG),y)
  ccflags-y += -DCONFIG_KSU_DEBUG=1
  endif
@@ -2817,7 +2817,7 @@ index be25a826..7f2870a8 100644
  extern bool ksu_no_custom_rc;
  
 diff --git a/kernel/manager/pkg_observer.c b/kernel/manager/pkg_observer.c
-index dc785e37..894c37c1 100644
+index 3b22cf72..d39847da 100644
 --- a/kernel/manager/pkg_observer.c
 +++ b/kernel/manager/pkg_observer.c
 @@ -8,6 +8,7 @@
@@ -2853,7 +2853,7 @@ index dc785e37..894c37c1 100644
  }
  
  // Never scan from the fsnotify handler: fsnotify_mark_srcu and the rename's dir
-@@ -80,7 +90,7 @@ static int add_mark_on_inode(struct inode *inode, u32 mask, struct fsnotify_mark
+@@ -86,7 +96,7 @@ static int add_mark_on_inode(struct inode *inode, u32 mask, struct fsnotify_mark
      if (!m)
          return -ENOMEM;
  
@@ -2862,7 +2862,7 @@ index dc785e37..894c37c1 100644
      m->mask = mask;
  
      if (fsnotify_add_inode_mark(m, inode, 0)) {
-@@ -116,7 +126,7 @@ static int watch_one_dir(struct watch_dir *wd)
+@@ -122,7 +132,7 @@ static int watch_one_dir(struct watch_dir *wd)
  static void unwatch_one_dir(struct watch_dir *wd)
  {
      if (wd->mark) {
@@ -2871,7 +2871,7 @@ index dc785e37..894c37c1 100644
          fsnotify_put_mark(wd->mark);
          wd->mark = NULL;
      }
-@@ -130,28 +140,28 @@ static void unwatch_one_dir(struct watch_dir *wd)
+@@ -136,29 +146,29 @@ static void unwatch_one_dir(struct watch_dir *wd)
      }
  }
  
@@ -2903,25 +2903,26 @@ index dc785e37..894c37c1 100644
  void __exit ksu_observer_exit(void)
  {
 -    unwatch_one_dir(&g_watch);
--    fsnotify_put_group(g);
 +    unwatch_one_dir(&ksu_watch_dir_data_system);
-+    fsnotify_put_group(ksu_fsnotify_group);
+     // Wait for mark callbacks before module code is freed.
+-    fsnotify_destroy_group(g);
++    fsnotify_destroy_group(ksu_fsnotify_group);
      pr_info("observer exit done\n");
- }
+-}
++}
 \ No newline at end of file
 diff --git a/kernel/policy/allowlist.c b/kernel/policy/allowlist.c
-index 33cb5096..3d9bc3e8 100644
+index 0aa3c5f6..5f81fe2e 100644
 --- a/kernel/policy/allowlist.c
 +++ b/kernel/policy/allowlist.c
-@@ -291,10 +291,7 @@ bool ksu_uid_should_umount(uid_t uid)
+@@ -349,10 +349,6 @@ bool __ksu_is_allow_uid_for_current(uid_t uid)
+ 
+ bool ksu_uid_should_umount(uid_t uid)
  {
-     struct app_profile *profile;
-     bool res;
 -    if (likely(ksu_is_manager_appid_valid()) && unlikely(ksu_get_manager_appid() == uid % PER_USER_RANGE)) {
 -        // we should not umount on manager!
 -        return false;
 -    }
-+
  #ifdef CONFIG_KSU_DISABLE_POLICY
      return !__ksu_is_allow_uid(uid);
  #else
@@ -4161,7 +4162,7 @@ index 635ec01c..c7b28b86 100644
  int ksu_sulog_emit_grant_root(int retval, __u32 uid, __u32 euid, gfp_t gfp);
  
 diff --git a/kernel/supercall/dispatch.c b/kernel/supercall/dispatch.c
-index 17181182..83c0440d 100644
+index b7daf617..917e2880 100644
 --- a/kernel/supercall/dispatch.c
 +++ b/kernel/supercall/dispatch.c
 @@ -8,6 +8,8 @@
@@ -4179,9 +4180,9 @@ index 17181182..83c0440d 100644
  #include "infra/file_wrapper.h"
 -#include "hook/tp_marker.h"
  #include "policy/app_profile.h"
+ #include "policy/uid_policy.h"
  #include "sulog/event.h"
- #include "sulog/fd.h"
-@@ -49,19 +50,13 @@ static int do_get_info(void __user *arg)
+@@ -50,19 +51,13 @@ static int do_get_info(void __user *arg)
  
  #ifdef MODULE
      cmd.flags |= KSU_GET_INFO_FLAG_LKM;
@@ -4202,7 +4203,7 @@ index 17181182..83c0440d 100644
          cmd.flags |= KSU_GET_INFO_FLAG_PREINIT;
      }
  #if KSU_IS_PR_BUILD
-@@ -84,17 +79,11 @@ static int do_get_info_legacy(void __user *arg)
+@@ -85,17 +80,11 @@ static int do_get_info_legacy(void __user *arg)
  
  #ifdef MODULE
      cmd.flags |= KSU_GET_INFO_FLAG_LKM;
@@ -4220,7 +4221,7 @@ index 17181182..83c0440d 100644
  #if KSU_IS_PR_BUILD
      cmd.flags |= KSU_GET_INFO_FLAG_PR_BUILD;
  #endif
-@@ -125,12 +114,8 @@ static int do_report_event(void __user *arg)
+@@ -126,12 +115,8 @@ static int do_report_event(void __user *arg)
          services_started = false;
          if (!post_fs_data_lock) {
              post_fs_data_lock = true;
@@ -4235,7 +4236,7 @@ index 17181182..83c0440d 100644
          }
          break;
      }
-@@ -138,12 +123,9 @@ static int do_report_event(void __user *arg)
+@@ -139,12 +124,9 @@ static int do_report_event(void __user *arg)
          static bool boot_complete_lock = false;
          if (!boot_complete_lock) {
              boot_complete_lock = true;
@@ -4251,7 +4252,7 @@ index 17181182..83c0440d 100644
          }
          break;
      }
-@@ -415,7 +397,6 @@ static int do_set_app_profile(void __user *arg)
+@@ -416,7 +398,6 @@ static int do_set_app_profile(void __user *arg)
      ret = ksu_set_app_profile(&cmd.profile);
      if (!ret) {
          ksu_persistent_allow_list();
@@ -4259,7 +4260,7 @@ index 17181182..83c0440d 100644
      }
      return ret;
  }
-@@ -498,49 +479,32 @@ static int do_manage_mark(void __user *arg)
+@@ -499,49 +480,32 @@ static int do_manage_mark(void __user *arg)
      }
  
      switch (cmd.operation) {
@@ -4330,7 +4331,7 @@ index 17181182..83c0440d 100644
      }
      if (copy_to_user(arg, &cmd, sizeof(cmd))) {
          pr_err("manage_mark: copy_to_user failed\n");
-@@ -550,6 +514,95 @@ static int do_manage_mark(void __user *arg)
+@@ -551,6 +515,95 @@ static int do_manage_mark(void __user *arg)
      return 0;
  }
  
